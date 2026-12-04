@@ -9,7 +9,9 @@ from discord.ext import commands
 import time
 import asyncio
 from collections import defaultdict
-from typing import Dict, Any
+import re
+from typing import Dict, Any, Optional
+from .xml_parser import XMLParser
 
 
 class APIManager:
@@ -20,6 +22,7 @@ class APIManager:
         self.primary_api_url = "https://rest.api.airplanes.live"
         self.fallback_api_url = "https://api.airplanes.live"
         self.avwx_api_url = "https://avwx.rest/api"
+        self.faa_api_url = "https://nasstatus.faa.gov/api/airport-status-information"
         self._http_timeout = aiohttp.ClientTimeout(total=20, connect=5, sock_read=15)
         self._http_client = None
         
@@ -472,6 +475,77 @@ class APIManager:
         except aiohttp.ClientError as e:
             print(f"Error fetching OpenWeatherMap forecast: {e}")
             return None 
+
+    @staticmethod
+    def clean_faa_closure_reason(raw: str) -> str:
+        """Clean and humanize closure reason text from FAA XML."""
+        clean_msg = re.sub(r'^![A-Z0-9]{3,4}\s\d+/\d+\s[A-Z0-9]{3,4}\s', '', raw)
+        clean_msg = re.sub(r'\s\d{10}-\d{10}$', '', clean_msg)
+        return (clean_msg.replace("AD AP CLSD TO NON SKED TRANSIENT GA ACFT EXC", "Closed to non-scheduled/private flights except")
+                .replace("PPR", "Prior Permission Required")
+                .replace("EXC", "except")
+                .strip())
+
+    async def get_faa_status(self, airport_code: Optional[str] = None):
+        """Fetch and parse FAA airport status for all airports or one airport code."""
+        if not self._http_client:
+            self._http_client = aiohttp.ClientSession(timeout=self._http_timeout)
+
+        root = await XMLParser.fetch_and_parse_xml(
+            self._http_client,
+            self.faa_api_url,
+            await self.get_headers(self.faa_api_url),
+        )
+        if root is None:
+            return None
+
+        airport_filter = airport_code.upper() if airport_code else None
+        update_time = XMLParser.get_text(root, "Update_Time", "Unknown")
+        ground_delays = []
+        arrival_departure_delays = []
+        closures = []
+
+        ground_delay_list = root.find(".//Ground_Delay_List")
+        if ground_delay_list is not None:
+            for delay in ground_delay_list.findall(".//Ground_Delay"):
+                arpt = XMLParser.get_text(delay, "ARPT")
+                if airport_filter is None or arpt == airport_filter:
+                    ground_delays.append({
+                        'arpt': arpt,
+                        'reason': XMLParser.get_text(delay, "Reason"),
+                        'avg': XMLParser.get_text(delay, "Avg"),
+                        'max': XMLParser.get_text(delay, "Max")
+                    })
+
+        arrival_departure_list = root.find(".//Arrival_Departure_Delay_List")
+        if arrival_departure_list is not None:
+            for delay in arrival_departure_list.findall(".//Delay"):
+                arpt = XMLParser.get_text(delay, "ARPT")
+                if airport_filter is None or arpt == airport_filter:
+                    arr_dep = delay.find("Arrival_Departure")
+                    if arr_dep is not None:
+                        arrival_departure_delays.append({
+                            'arpt': arpt,
+                            'reason': XMLParser.get_text(delay, "Reason"),
+                            'type': arr_dep.get("Type", "Unknown"),
+                            'min': XMLParser.get_text(arr_dep, "Min"),
+                            'max': XMLParser.get_text(arr_dep, "Max"),
+                            'trend': XMLParser.get_text(arr_dep, "Trend")
+                        })
+
+        closure_list = root.find(".//Airport_Closure_List")
+        if closure_list is not None:
+            for airport in closure_list.findall(".//Airport"):
+                arpt = XMLParser.get_text(airport, "ARPT")
+                if airport_filter is None or arpt == airport_filter:
+                    closures.append({
+                        'arpt': arpt,
+                        'reason': self.clean_faa_closure_reason(XMLParser.get_text(airport, "Reason")),
+                        'start': XMLParser.get_text(airport, "Start"),
+                        'reopen': XMLParser.get_text(airport, "Reopen")
+                    })
+
+        return (ground_delays, arrival_departure_delays, closures, update_time)
 
     async def get_avwx_report(self, report_type: str, station: str):
         """Fetch an AVWX report for a station.

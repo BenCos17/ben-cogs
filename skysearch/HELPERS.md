@@ -98,10 +98,10 @@ This is the largest and most important helper module in the project.
 
 ## `utils/api.py` — `APIManager`
 
-This module handles all the bot’s outbound API behavior.
+This module handles the shared airplanes.live API client and request tracking, plus API methods for FAA, AVWX, and OpenWeatherMap. Other integrations are implemented in `HelperUtils` or in command-specific code and are listed below.
 
 ### Main purpose
-`APIManager` is the HTTP and request-tracking layer for SkySearch. It chooses API endpoints, supplies headers, and records how the bot is using upstream services.
+`APIManager` centralizes request headers and HTTP sessions for its integrations, and records airplanes.live request usage.
 
 ### Key responsibilities
 - Select primary or fallback airplanes.live URLs.
@@ -110,6 +110,7 @@ This module handles all the bot’s outbound API behavior.
 - Count usage by API mode and endpoint.
 - Save statistics back to the bot config.
 - Manage AVWX headers for weather services.
+- Fetch and parse FAA airport status XML, including optional airport filtering.
 
 ### Important methods
 - `get_api_url()`
@@ -124,6 +125,14 @@ This module handles all the bot’s outbound API behavior.
 - `get_avwx_headers()`
   - Returns the correct headers for AVWX requests.
 
+- `get_faa_status(airport_code=None)`
+  - Fetches FAA National Airspace Status from `https://nasstatus.faa.gov/api/airport-status-information`.
+  - Returns ground delays, arrival/departure delays, closures, and the update time; returns `None` if the feed cannot be fetched or parsed.
+  - Uses the manager's shared HTTP session and configured user-agent header.
+
+- `clean_faa_closure_reason(raw)`
+  - Removes FAA message codes and expands common abbreviations in closure descriptions.
+
 - `_update_request_stats()`
   - Records total requests, success/failure, endpoint usage, and response time.
 
@@ -135,6 +144,43 @@ This module handles all the bot’s outbound API behavior.
 
 ### Why it matters
 This is the layer responsible for monitoring API health and making sure the bot can recover from fallback endpoints or throttling.
+
+### FAA status flow
+`AirportCommands._faa_fetch_data()` forwards to `cog.api.get_faa_status()`. The airport status command, refresh button, and scheduled FAA alert check all use this path, so FAA fetching and parsing should stay in `APIManager`; command modules should only handle the returned data and presentation.
+
+## External APIs and services
+
+This is the inventory of external HTTP services used by the cog. The `APIManager` request counters cover airplanes.live calls made through `make_request()`; calls made directly by helpers and command-specific integrations are not included in those counters.
+
+### Aircraft and aviation data
+
+| Service | Endpoints and purpose | Authentication/configuration | Code |
+| --- | --- | --- | --- |
+| airplanes.live | Primary aircraft lookup/search API at `https://rest.api.airplanes.live`; fallback API at `https://api.airplanes.live`. Supports aircraft lookups and filters such as hex, callsign, registration, type, squawk, military, LADD, PIA, radius, and closest aircraft. `get_stats()` separately reads `https://api.airplanes.live/stats`. | `api_mode` selects primary or fallback. The `airplanesliveapi` key is sent to the primary API; the optional general `user_agent` applies to outbound requests. | `utils/api.py` (`make_request`, `get_stats`); aircraft commands in `commands/aircraft.py` and `skysearch.py`. |
+| AVWX | `https://avwx.rest/api/summary/{station}`, `/metar/{station}`, and `/taf/{station}` provide station details and aviation weather reports. | Requires the `avwx_token` global setting, sent as `Authorization: Token …`. | `utils/api.py` (`get_avwx_summary`, `get_avwx_report`); `commands/airport.py`. |
+| FAA NAS Status | `https://nasstatus.faa.gov/api/airport-status-information` returns XML for airport delays and closures. | No API key; sends the optional general `user_agent`. | `utils/api.py` (`get_faa_status`); `commands/airport.py` and FAA alert checks in `skysearch.py`. |
+| Planespotters | `https://api.planespotters.net/pub/photos/{hex|reg}/{value}` searches community aircraft photos by ICAO hex or registration. | Public endpoint; `planespotters_user_agent` can override the general `user_agent`. | `utils/helpers.py` (`_get_planespotters_photo`). |
+
+### Airport and weather data
+
+| Service | Endpoints and purpose | Authentication/configuration | Code |
+| --- | --- | --- | --- |
+| airport-data.com | `https://airport-data.com/api/ap_info.json` returns airport metadata and coordinates. Lookups use ICAO; forecast commands also query by IATA when appropriate. | No API key; sends the optional general `user_agent`. | `utils/helpers.py` (`get_airport_data`); `commands/airport.py` (`forecast`). |
+| airportdb.io | `https://airportdb.io/api/v1/airport/{code}` supplies runway and navaid fields from an airport record. | Reads the Red shared API token named `airportdbio` from its `api_token` (or supported alias) field and passes it as `apiToken`. Runway lookup attempts the endpoint without a token if none is configured; navaid lookup reports a missing token. | `utils/helpers.py` (`get_runway_data`, `get_navaid_data`, `_get_airportdb_token`). |
+| api.weather.gov (NWS) | The forecast command calls `https://api.weather.gov/points/{latitude},{longitude}`, then requests the forecast URL returned in that response. Used for U.S. airports. | No API key in this integration; sends the optional general `user_agent`. | `commands/airport.py` (`forecast`). |
+| OpenWeatherMap | `https://api.openweathermap.org/data/2.5/forecast` supplies the metric forecast for non-U.S. airports. Forecast icons are loaded from `https://openweathermap.org/img/wn/{icon}@2x.png`. | Requires the `openweathermap_api` global setting, sent as the `appid` query parameter. | `utils/api.py` (`get_openweathermap_forecast`); `commands/airport.py` (`forecast`). |
+| OpenStreetMap static maps | `https://staticmap.openstreetmap.de/staticmap.php` creates the airport map image embedded in airport information. The image is requested by the client displaying the embed. | No API key configured. | `utils/helpers.py` (`get_airport_image`). |
+
+### Rendering and user-provided data
+
+| Service | Endpoint and purpose | Authentication/configuration | Code |
+| --- | --- | --- | --- |
+| QuickChart | `https://quickchart.io/chart` renders chart configurations as PNG images for statistics embeds. | No API key configured; chart settings are URL-encoded in the request. | `utils/stats.py` (`_quickchart_url`, `build_stats_embed`). |
+| JSON feeder URLs | `HelperUtils.parse_json_input()` can fetch user-provided JSON over HTTPS. This is not a fixed provider API: the default host allowlist is `airplanes.live` and its subdomains, with an optional runtime extension through `cog.feeder_allowed_domains`. | HTTPS and host allowlisting are enforced; redirects are disabled and response size/time are bounded. Sends the general `user_agent`. | `utils/helpers.py` (`parse_json_input`, `_is_allowed_feeder_url`). |
+
+### External links (not data API calls)
+
+The cog also creates links to the airplanes.live globe, Google Maps/Search, X share intents, and WhatsApp share intents. These are opened by the user or Discord client; they are not used to retrieve the cog's aircraft, airport, or weather data. Airport map images use OpenStreetMap static maps, not a Google Maps API request.
 
 ---
 

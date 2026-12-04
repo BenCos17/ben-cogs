@@ -12,7 +12,6 @@ from redbot.core.utils.menus import menu, DEFAULT_CONTROLS
 
 from ..utils.api import APIManager
 from ..utils.helpers import HelperUtils
-from ..utils.xml_parser import XMLParser
 from redbot.core import commands
 from redbot.core.i18n import cog_i18n
 from .. import _
@@ -510,17 +509,6 @@ class AVWXWeatherView(discord.ui.View):
         return ", ".join(parts)
 
 
-def _clean_closure_reason(raw):
-    """Clean and humanize closure reason text from FAA XML."""
-    clean_msg = re.sub(r'^![A-Z0-9]{3,4}\s\d+/\d+\s[A-Z0-9]{3,4}\s', '', raw)
-    clean_msg = re.sub(r'\s\d{10}-\d{10}$', '', clean_msg)
-    clean_msg = (clean_msg.replace("AD AP CLSD TO NON SKED TRANSIENT GA ACFT EXC", "Closed to non-scheduled/private flights except")
-                  .replace("PPR", "Prior Permission Required")
-                  .replace("EXC", "except")
-                  .strip())
-    return clean_msg
-
-
 @cog_i18n(_)
 class AirportCommands:
     """Airport-related commands for SkySearch."""
@@ -529,7 +517,6 @@ class AirportCommands:
         self.cog = cog
         self.api = APIManager(cog)
         self.helpers = HelperUtils(cog)
-        self.xml_parser = XMLParser()
 
     def _get_default_airplane_file(self):
         """Return the local default airplane image as a Discord file when available."""
@@ -604,65 +591,8 @@ class AirportCommands:
         await self._send_avwx_view(ctx, station_code, initial_filter="taf")
     
     async def _faa_fetch_data(self, airport_code: Optional[str] = None):
-        """Fetch and parse FAA airport status. Returns (ground_delays, arrival_departure_delays, closures, update_time) or None."""
-        try:
-            headers = {}
-            user_agent = await self.cog.config.user_agent()
-            if user_agent:
-                headers["User-Agent"] = user_agent
-            async with aiohttp.ClientSession() as session:
-                root = await self.xml_parser.fetch_and_parse_xml(
-                    session,
-                    "https://nasstatus.faa.gov/api/airport-status-information",
-                    headers if headers else None
-                )
-            if root is None:
-                return None
-            update_time = self.xml_parser.get_text(root, "Update_Time", "Unknown")
-            ground_delays = []
-            arrival_departure_delays = []
-            closures = []
-            ground_delay_list = root.find(".//Ground_Delay_List")
-            if ground_delay_list is not None:
-                for delay in ground_delay_list.findall(".//Ground_Delay"):
-                    arpt = self.xml_parser.get_text(delay, "ARPT")
-                    if not airport_code or arpt == airport_code.upper():
-                        ground_delays.append({
-                            'arpt': arpt,
-                            'reason': self.xml_parser.get_text(delay, "Reason"),
-                            'avg': self.xml_parser.get_text(delay, "Avg"),
-                            'max': self.xml_parser.get_text(delay, "Max")
-                        })
-            arrival_departure_list = root.find(".//Arrival_Departure_Delay_List")
-            if arrival_departure_list is not None:
-                for delay in arrival_departure_list.findall(".//Delay"):
-                    arpt = self.xml_parser.get_text(delay, "ARPT")
-                    if not airport_code or arpt == airport_code.upper():
-                        arr_dep = delay.find("Arrival_Departure")
-                        if arr_dep is not None:
-                            delay_type = arr_dep.get("Type", "Unknown")
-                            arrival_departure_delays.append({
-                                'arpt': arpt,
-                                'reason': self.xml_parser.get_text(delay, "Reason"),
-                                'type': delay_type,
-                                'min': self.xml_parser.get_text(arr_dep, "Min"),
-                                'max': self.xml_parser.get_text(arr_dep, "Max"),
-                                'trend': self.xml_parser.get_text(arr_dep, "Trend")
-                            })
-            closure_list = root.find(".//Airport_Closure_List")
-            if closure_list is not None:
-                for airport in closure_list.findall(".//Airport"):
-                    arpt = self.xml_parser.get_text(airport, "ARPT")
-                    if not airport_code or arpt == airport_code.upper():
-                        closures.append({
-                            'arpt': arpt,
-                            'reason': _clean_closure_reason(self.xml_parser.get_text(airport, "Reason")),
-                            'start': self.xml_parser.get_text(airport, "Start"),
-                            'reopen': self.xml_parser.get_text(airport, "Reopen")
-                        })
-            return (ground_delays, arrival_departure_delays, closures, update_time)
-        except Exception:
-            return None
+        """Fetch FAA status through APIManager, preserving the existing command interface."""
+        return await self.cog.api.get_faa_status(airport_code)
     
     async def airport_info(self, ctx, airport_code: str):
         """Get airport information by ICAO or IATA code."""
