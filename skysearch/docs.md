@@ -84,7 +84,7 @@ Shows current weather and 3-day forecast.
 ```
 *airport faastatus
 ```
-Shows all airports with active delays or closures reported by the FAA.
+Shows all airports with active ground stops, delays, or closures reported by the FAA.
 
 ```
 *airport faastatus SAN
@@ -92,9 +92,11 @@ Shows all airports with active delays or closures reported by the FAA.
 Filters to show only San Diego International Airport (or any specific airport code).
 
 **What you'll see:**
-- Airport codes with active delays/closures
+- Airport codes with active ground stops, delays, or closures
+- Ground stop programs with their reason and FAA-reported end time
 - Human-readable descriptions of the issues
-- Expiration times for each status update
+- FAA-reported start, reopen, or end times
+- Each status category as supplied by the FAA
 - Data refreshes every 60 seconds from the FAA
 
 ## Advanced Aircraft Search

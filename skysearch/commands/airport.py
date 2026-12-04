@@ -33,20 +33,38 @@ class FAAStatusRefreshButton(discord.ui.Button):
         if result is None:
             await interaction.followup.send("Could not refresh; FAA API may be unavailable.", ephemeral=True)
             return
-        ground_delays, arrival_departure_delays, closures, update_time = result
-        view.ground_delays = ground_delays
-        view.arrival_departure_delays = arrival_departure_delays
-        view.closures = closures
-        view.update_time = update_time
-        embed = view.build_embed(view.current_filter)
-        await interaction.edit_original_response(embed=embed, view=view)
+        updated_view = FAAStatusView(
+            ground_delays=result["ground_delays"],
+            arrival_departure_delays=result["arrival_departure_delays"],
+            closures=result["closures"],
+            update_time=result["update_time"],
+            airport_code=view.airport_code,
+            airport_commands=view.airport_commands,
+            ground_stops=result["ground_stops"],
+        )
+        current_filter = view.current_filter
+        active_filters = {
+            "ground_stops": result["ground_stops"],
+            "ground": result["ground_delays"],
+            "arrdep": result["arrival_departure_delays"],
+            "closures": result["closures"],
+        }
+        if current_filter != "all" and not active_filters.get(current_filter):
+            current_filter = "all"
+        updated_view.current_filter = current_filter
+        if hasattr(updated_view, "select_menu"):
+            for option in updated_view.select_menu.options:
+                option.default = option.value == current_filter
+        embed = updated_view.build_embed(updated_view.current_filter)
+        await interaction.edit_original_response(embed=embed, view=updated_view)
 
 
 class FAAStatusView(discord.ui.View):
     """View with dropdown to filter FAA status by delay type and optional Refresh button."""
     
-    def __init__(self, ground_delays, arrival_departure_delays, closures, update_time, airport_code=None, airport_commands=None):
+    def __init__(self, ground_delays, arrival_departure_delays, closures, update_time, airport_code=None, airport_commands=None, ground_stops=None):
         super().__init__(timeout=600)  # 10 minute timeout
+        self.ground_stops = ground_stops or []
         self.ground_delays = ground_delays
         self.arrival_departure_delays = arrival_departure_delays
         self.closures = closures
@@ -66,6 +84,14 @@ class FAAStatusView(discord.ui.View):
             )
         ]
         
+        if self.ground_stops:
+            options.append(discord.SelectOption(
+                label="Ground Stops",
+                value="ground_stops",
+                description=f"{len(self.ground_stops)} ground stop program(s)",
+                emoji="🛑"
+            ))
+
         if ground_delays:
             options.append(discord.SelectOption(
                 label="Ground Delays",
@@ -131,23 +157,39 @@ class FAAStatusView(discord.ui.View):
         # Add filter indicator to footer
         filter_text = {
             "all": "All Issues",
+            "ground_stops": "Ground Stops Only",
             "ground": "Ground Delays Only",
             "arrdep": "Arrival/Departure Delays Only",
             "closures": "Closures Only"
         }.get(filter_type, "All Issues")
         
-        embed.set_footer(text=f"{filter_text} • Updated: {self.update_time} • Times in UTC • Data refreshes every 60s")
+        embed.set_footer(text=f"{filter_text} • Updated: {self.update_time} • Times shown as reported by FAA • Data refreshes every 60s")
         
         field_count = 0
         max_fields = 25
         
+        if filter_type in ("all", "ground_stops") and self.ground_stops:
+            for stop in self.ground_stops[:8]:
+                if field_count >= max_fields:
+                    break
+                category = stop.get("category") or "Ground Stop Programs"
+                value = f"**{category}**\n**Reason:** {stop['reason']}"
+                if stop["end_time"]:
+                    value += f"\n**Ends:** `{stop['end_time']}`"
+                embed.add_field(
+                    name=f"🛑 `{stop['arpt']}` Ground Stop",
+                    value=value,
+                    inline=False
+                )
+                field_count += 1
+
         # Add Ground Delay Programs
         if filter_type in ("all", "ground") and self.ground_delays:
             for delay in self.ground_delays[:8]:
                 if field_count >= max_fields:
                     break
                 delay_info = f"`{delay['avg']}` avg • `{delay['max']}` max"
-                value = f"{delay_info}\n**Reason:** {delay['reason']}"
+                value = f"**{delay.get('category') or 'Ground Delays'}**\n{delay_info}\n**Reason:** {delay['reason']}"
                 embed.add_field(
                     name=f"🛫 `{delay['arpt']}` Ground Delay",
                     value=value,
@@ -171,9 +213,9 @@ class FAAStatusView(discord.ui.View):
                 elif delay['max']:
                     delay_parts.append(f"`{delay['max']}` max")
                 
-                value = ""
+                value = f"**{delay.get('category') or 'Arrival/Departure Delays'}**\n"
                 if delay_parts:
-                    value = f"{' • '.join(delay_parts)}\n"
+                    value += f"{' • '.join(delay_parts)}\n"
                 
                 value += f"**Reason:** {delay['reason']}"
                 
@@ -201,7 +243,7 @@ class FAAStatusView(discord.ui.View):
                     reason = reason.replace(phone, "").strip()
                     reason = re.sub(r'\s+', ' ', reason)
                 
-                value = f"**{reason}**"
+                value = f"**{closure.get('category') or 'Airport Closures'}**\n**{reason}**"
                 if phone:
                     value += f"\n📞 Contact: `{phone}`"
                 
@@ -987,21 +1029,25 @@ class AirportCommands:
         await ctx.send("OpenWeatherMap API key cleared.")
 
     async def faa_status(self, ctx, airport_code: Optional[str] = None):
-        """Get FAA National Airspace Status for airports with delays or closures.
+        """Get FAA National Airspace Status for airports with ground stops, delays, or closures.
         
         If airport_code is provided, filters to that specific airport (e.g., 'SAN' or 'LAS').
-        If not provided, shows all airports with active delays/closures.
+        If not provided, shows all airports with active ground stops, delays, or closures.
         """
         try:
             result = await self._faa_fetch_data(airport_code)
             if result is None:
                 await ctx.send("❌ FAA API Unavailable.")
                 return
-            ground_delays, arrival_departure_delays, closures, update_time = result
-            total_items = len(ground_delays) + len(arrival_departure_delays) + len(closures)
+            ground_stops = result["ground_stops"]
+            ground_delays = result["ground_delays"]
+            arrival_departure_delays = result["arrival_departure_delays"]
+            closures = result["closures"]
+            update_time = result["update_time"]
+            total_items = len(ground_stops) + len(ground_delays) + len(arrival_departure_delays) + len(closures)
             if total_items == 0:
                 embed = discord.Embed(
-                    description="✅ No active delays or closures reported.",
+                    description="✅ No active ground stops, delays, or closures reported.",
                     color=discord.Color.green()
                 )
                 await ctx.send(embed=embed)
@@ -1012,7 +1058,8 @@ class AirportCommands:
                 closures=closures,
                 update_time=update_time,
                 airport_code=airport_code,
-                airport_commands=self
+                airport_commands=self,
+                ground_stops=ground_stops
             )
             embed = view.build_embed("all")
             await ctx.send(embed=embed, view=view)

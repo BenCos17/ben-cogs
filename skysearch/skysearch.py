@@ -656,7 +656,7 @@ class Skysearch(commands.Cog, DashboardIntegration):
         """Command center for airport related commands"""
         embed = discord.Embed(title="Airport Commands", description="Available airport-related commands:", color=0xfffffe)
         embed.add_field(name="Information", value="`info` - Get airport information by ICAO/IATA code", inline=False)
-        embed.add_field(name="Details", value="`runway` - Get runway information\n`navaid` - Get navigational aids\n`forecast` - Get weather forecast\n`faastatus [code]` - Get FAA National Airspace Status (delays/closures)\n`avwx <code>` - Get aviation weather overview\n`metar <code>` - Get current METAR\n`taf <code>` - Get current TAF", inline=False)
+        embed.add_field(name="Details", value="`runway` - Get runway information\n`navaid` - Get navigational aids\n`forecast` - Get weather forecast\n`faastatus [code]` - Get FAA National Airspace Status (ground stops/delays/closures)\n`avwx <code>` - Get aviation weather overview\n`metar <code>` - Get current METAR\n`taf <code>` - Get current TAF", inline=False)
         embed.add_field(name="FAA Alerts", value="`faaalertchannel` `faaalertrole` `faaalertcooldown` `showfaaalerts` - Notify when FAA status changes", inline=False)
         embed.add_field(name="Detailed Help", value="Use `*help airport` for detailed command information", inline=False)
         await ctx.send(embed=embed)
@@ -697,9 +697,9 @@ class Skysearch(commands.Cog, DashboardIntegration):
         """Get current TAF from AVWX for an airport code."""
         await self.airport_commands.avwx_taf(ctx, code)
 
-    @airport_group.command(name='faastatus', aliases=['faa'], help=_('Get FAA National Airspace Status for airports with delays or closures. Optionally filter by airport code.'))
+    @airport_group.command(name='faastatus', aliases=['faa'], help=_('Get FAA National Airspace Status for airports with ground stops, delays, or closures. Optionally filter by airport code.'))
     async def airport_faa_status(self, ctx, airport_code: str = None):
-        """Get FAA National Airspace Status for airports with delays or closures. Optionally filter by airport code (e.g., SAN, LAS)."""
+        """Get FAA National Airspace Status for airports with ground stops, delays, or closures. Optionally filter by airport code (e.g., SAN, LAS)."""
         await self.airport_commands.faa_status(ctx, airport_code)
 
     @airport_group.command(name='faaalertchannel', help=_('Set or clear the channel for FAA status change notifications.'))
@@ -1037,12 +1037,13 @@ class Skysearch(commands.Cog, DashboardIntegration):
         """Wait for bot to be ready before starting the task."""
         await self.bot.wait_until_ready()
 
-    def _faa_snapshot_signature(self, ground_delays, arrival_departure_delays, closures, update_time):
+    def _faa_snapshot_signature(self, ground_stops, ground_delays, arrival_departure_delays, closures, update_time):
         """Build a comparable signature for FAA status (for change detection)."""
+        s = tuple(sorted((d["arpt"], d["reason"], d["end_time"]) for d in ground_stops))
         g = tuple(sorted((d["arpt"], d["reason"], d["avg"], d["max"]) for d in ground_delays))
         a = tuple(sorted((d["arpt"], d["reason"], d["type"], d["min"], d["max"], d["trend"]) for d in arrival_departure_delays))
         c = tuple(sorted((d["arpt"], d["reason"], d["start"], d["reopen"]) for d in closures))
-        return (update_time, g, a, c)
+        return (update_time, s, g, a, c)
 
     @tasks.loop(minutes=5)
     async def check_faa_status_changes(self):
@@ -1051,8 +1052,14 @@ class Skysearch(commands.Cog, DashboardIntegration):
             result = await self.airport_commands._faa_fetch_data(None)
             if result is None:
                 return
-            ground_delays, arrival_departure_delays, closures, update_time = result
-            current_sig = self._faa_snapshot_signature(ground_delays, arrival_departure_delays, closures, update_time)
+            ground_stops = result["ground_stops"]
+            ground_delays = result["ground_delays"]
+            arrival_departure_delays = result["arrival_departure_delays"]
+            closures = result["closures"]
+            update_time = result["update_time"]
+            current_sig = self._faa_snapshot_signature(
+                ground_stops, ground_delays, arrival_departure_delays, closures, update_time
+            )
             now = datetime.datetime.now(datetime.timezone.utc)
 
             for guild in self.bot.guilds:
@@ -1067,6 +1074,7 @@ class Skysearch(commands.Cog, DashboardIntegration):
                     last_sig = None
                     if last and isinstance(last, dict):
                         last_sig = self._faa_snapshot_signature(
+                            last.get("ground_stops") or [],
                             last.get("ground_delays") or [],
                             last.get("arrival_departure_delays") or [],
                             last.get("closures") or [],
@@ -1075,6 +1083,7 @@ class Skysearch(commands.Cog, DashboardIntegration):
                     if last_sig is None:
                         await guild_config.last_faa_status.set({
                             "update_time": update_time,
+                            "ground_stops": ground_stops,
                             "ground_delays": ground_delays,
                             "arrival_departure_delays": arrival_departure_delays,
                             "closures": closures,
@@ -1095,13 +1104,14 @@ class Skysearch(commands.Cog, DashboardIntegration):
                     role_mention = f"<@&{role_id}>" if role_id else ""
                     view = FAAStatusView(
                         ground_delays, arrival_departure_delays, closures, update_time,
-                        airport_code=None, airport_commands=None
+                        airport_code=None, airport_commands=None, ground_stops=ground_stops
                     )
                     embed = view.build_embed("all")
-                    embed.set_footer(text=f"FAA status changed • Updated: {update_time} • Times in UTC")
+                    embed.set_footer(text=f"FAA status changed • Updated: {update_time} • Times shown as reported by FAA")
                     await channel.send(content=role_mention or None, embed=embed)
                     await guild_config.last_faa_status.set({
                         "update_time": update_time,
+                        "ground_stops": ground_stops,
                         "ground_delays": ground_delays,
                         "arrival_departure_delays": arrival_departure_delays,
                         "closures": closures,
