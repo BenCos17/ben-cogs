@@ -33,7 +33,9 @@ from redbot.core.data_manager import bundled_data_path
 API_VERSION = "20220120"
 DEFAULT_LDBWS_URL = "https://api1.raildata.org.uk/1010-live-departure-board-dep1_2/LDBWS"
 # Arrivals are a separate Rail Data Marketplace product ("Live Arrival and Departure Boards").
-DEFAULT_ARR_URL = "https://api1.raildata.org.uk/1010-live-arrival-and-departure-boards-arr-and-dep1_1/LDBWS"
+# Kieranl29 Productions Data Hub (docs: https://api.kl29.co.uk/docs). Key goes in [p]set api nationalrail hub_key,<key>
+DEFAULT_HUB_URL = "https://api.kl29.co.uk/v1"
+DEFAULT_ARR_URL ="https://api1.raildata.org.uk/1010-live-arrival-and-departure-boards-arr-and-dep1_1/LDBWS"
 TOKEN_SERVICE = "nationalrail"
 CACHE_TTL = 60  # seconds per station + filter, same as the portal
 ERROR_TTL = 15
@@ -441,8 +443,12 @@ class NationalRail(commands.Cog):
 
   # ---- API
 
-  async def _api_settings(self, arr: bool = False) -> Tuple[str, str]:
+  async def _api_settings(self, arr: bool = False) -> Tuple[str, str, bool]:
+    """(key, base URL, via_hub). Everything goes through the Kieranl29 Productions Data Hub when a hub key is set."""
     tokens = await self.bot.get_shared_api_tokens(TOKEN_SERVICE)
+    hub_key = (tokens.get("hub_key") or "").strip()
+    if hub_key:
+      return hub_key, (tokens.get("hub_url") or DEFAULT_HUB_URL).strip().rstrip("/"), True
     if arr:
       # Arrivals use their own product; fall back to the departures key if no separate one is set.
       key = (tokens.get("arr_key") or tokens.get("ldbws_key") or "").strip()
@@ -452,7 +458,7 @@ class NationalRail(commands.Cog):
       base = (tokens.get("ldbws_url") or DEFAULT_LDBWS_URL).strip()
     # Accept the product root (…/LDBWS) or a full operation URL pasted from the docs.
     base = re.sub(r"/api/.*$", "", base, flags=re.I).rstrip("/")
-    return key, base
+    return key, base, False
 
   def _under_cap(self) -> bool:
     cutoff = time.monotonic() - 60
@@ -460,11 +466,11 @@ class NationalRail(commands.Cog):
     return len(self._recent_calls) < MAX_PER_MINUTE
 
   async def _fetch_uncached(self, crs: str, filter_crs: Optional[str], arr: bool = False) -> dict:
-    key, base = await self._api_settings(arr)
+    key, base, via_hub = await self._api_settings(arr)
     if not key or not base.lower().startswith("https://"):
       raise NationalRailError(
           "National Rail isn't set up yet. The bot owner needs to run "
-          f"`[p]set api {TOKEN_SERVICE} ldbws_key,<key>` (see `[p]nrset`)."
+          f"`[p]set api {TOKEN_SERVICE} hub_key,<Kieranl29 hub key>` (see `[p]nrset`)."
       )
     if not self._under_cap():
       raise NationalRailError(f"National Rail: {MAX_PER_MINUTE} calls a minute reached, try again shortly.")
@@ -476,8 +482,19 @@ class NationalRail(commands.Cog):
       params["filterCrs"] = filter_crs
       params["filterType"] = "from" if arr else "to"
     op = "GetArrBoardWithDetails" if arr else "GetDepBoardWithDetails"
-    url = f"{base}/api/{API_VERSION}/{op}/{crs}"
-    headers = {"x-apikey": key, "Accept": "application/json", "User-Agent": await self.config.user_agent()}
+    headers = {"Accept": "application/json", "User-Agent": await self.config.user_agent()}
+    if via_hub:
+      # Kieranl29 Productions Data Hub, a proxy to National Rail LDBWS (same JSON):
+      #   departures: GET {hub}/ldbws/departures/{CRS}?…   (cached on the hub)
+      #   arrivals:   GET {hub}/ldbws/raw/api/20220120/GetArrBoardWithDetails/{CRS}?…   (raw passthrough)
+      if arr:
+        url = f"{base}/ldbws/raw/api/{API_VERSION}/{op}/{crs}"
+      else:
+        url = f"{base}/ldbws/departures/{crs}"
+      headers["Authorization"] = f"Bearer {key}"
+    else:
+      url = f"{base}/api/{API_VERSION}/{op}/{crs}"
+      headers["x-apikey"] = key
     try:
       async with self.session.get(url, params=params, headers=headers, timeout=aiohttp.ClientTimeout(total=15)) as resp:
         text = await resp.text()
@@ -488,6 +505,11 @@ class NationalRail(commands.Cog):
     self._note_api(op, status, time.monotonic() - t0)
     if status == 429:
       raise NationalRailError("National Rail rate limit reached, try again in a minute.")
+    if status in (401, 403) and via_hub:
+      raise NationalRailError(
+          f"The Kieranl29 Productions Data Hub refused the API key (HTTP {status}). "
+          f"Check it with `[p]set api {TOKEN_SERVICE} hub_key,<key>`."
+      )
     if status in (401, 403):
       if arr:
         raise NationalRailError(
@@ -497,6 +519,13 @@ class NationalRail(commands.Cog):
       raise NationalRailError(f"National Rail refused the API key (HTTP {status}). Check the LDBWS key.")
     if status in (400, 404, 500) and "invalid crs" in text.lower():
       raise NationalRailError(f"National Rail doesn't know the station **{crs}**.")
+    if arr and "routefailed" in text.lower():
+      # National Rail's gateway answers this when the key's product has no GetArrBoardWithDetails.
+      raise NationalRailError(
+          "Arrivals aren't switched on yet: the National Rail product behind "
+          + ("the Kieranl29 Productions Data Hub" if via_hub else "this key")
+          + " is departures-only. It needs the **Live Arrival and Departure Boards** product on raildata.org.uk."
+      )
     if status >= 400:
       raise NationalRailError(f"National Rail returned HTTP {status}.")
     try:
@@ -564,7 +593,7 @@ class NationalRail(commands.Cog):
     hit_rate = f"{s['cache_hits'] * 100 / served:.1f}%" if served else "-"
     e = discord.Embed(
         title="🚆 National Rail API Statistics",
-        description=f"Darwin LDBWS via the Rail Data Marketplace · since <t:{int(s['since'])}:R>",
+        description=f"Darwin LDBWS via the Kieranl29 Productions Data Hub · since <t:{int(s['since'])}:R>",
         color=NRE_RED,
     )
     last = f"<t:{int(s['last_request'])}:R>" if s["last_request"] else "Never"
@@ -1041,23 +1070,25 @@ class NationalRail(commands.Cog):
   @commands.is_owner()
   async def nrset(self, ctx: commands.Context):
     """Set up the National Rail cog and show its status."""
-    key, base = await self._api_settings()
+    key, base, via_hub = await self._api_settings()
     p = ctx.clean_prefix
-    embed = _embed("⚙️ National Rail setup", "Live departures come from the Rail Data Marketplace **Live Departure Board** product (Darwin LDBWS).")
+    embed = _embed(
+        "⚙️ National Rail setup",
+        "Live departures and arrivals come from National Rail (Darwin LDBWS) through the "
+        "[Kieranl29 Productions Data Hub](https://api.kl29.co.uk/docs).",
+    )
     embed.add_field(
         name="Steps",
         value=(
-            "1. Sign up at <https://raildata.org.uk> and subscribe to **Live Departure Board**.\n"
-            f"2. `{p}set api {TOKEN_SERVICE} ldbws_key,<consumer key>`\n"
-            f"3. Optional: `{p}set api {TOKEN_SERVICE} ldbws_url,<product URL>`\n"
-            "4. For arrivals, subscribe to **Live Arrival and Departure Boards**, then "
-            f"`{p}set api {TOKEN_SERVICE} arr_key,<consumer key>` (optional `arr_url,<product URL>`)"
+            f"1. Add your hub key: `{p}set api {TOKEN_SERVICE} hub_key,<key>`\n"
+            f"2. Optional: `{p}set api {TOKEN_SERVICE} hub_url,<url>` if your hub isn't `{DEFAULT_HUB_URL}`\n"
+            f"-# Without a hub key, the cog talks to the Rail Data Marketplace directly with `ldbws_key` (and `arr_key` for arrivals)."
         ),
         inline=False,
     )
     tokens = await self.bot.get_shared_api_tokens(TOKEN_SERVICE)
-    embed.add_field(name="Departures key", value="✅ Yes" if key else "❌ No", inline=True)
-    embed.add_field(name="Arrivals key", value="✅ Own key" if tokens.get("arr_key") else ("↩️ Uses departures key" if key else "❌ No"), inline=True)
+    source = "✅ Kieranl29 hub" if via_hub else ("✅ Direct (ldbws_key)" if key else "❌ Not set")
+    embed.add_field(name="Source", value=source, inline=True)
     embed.add_field(name="Cached boards", value=str(len(self._cache)), inline=True)
     embed.add_field(name="URL", value=f"`{base}`", inline=False)
     await ctx.send(embed=embed, ephemeral=True)
