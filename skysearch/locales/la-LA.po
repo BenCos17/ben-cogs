@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: jarvisdiscordbot\n"
 "POT-Creation-Date: 2026-09-03 12:51+0100\n"
-"PO-Revision-Date: 2026-09-03 13:48\n"
+"PO-Revision-Date: 2026-12-30 13:14\n"
 "Last-Translator: \n"
 "Language-Team: Latin\n"
 "MIME-Version: 1.0\n"
@@ -132,7 +132,7 @@ msgstr "Nulla notitia de aircraftis inventa est aut forma responsi incorrecta es
 #: commands\aircraft.py:216 commands\aircraft.py:225 commands\aircraft.py:608
 #: commands\aircraft.py:631
 msgid "Error"
-msgstr ""
+msgstr "Error"
 
 #: commands\aircraft.py:141
 msgid "No aircraft found with the specified callsign."
@@ -284,7 +284,7 @@ msgstr "✅ Index observandus renovatus"
 
 #: commands\aircraft.py:872
 msgid "❌ Error"
-msgstr ""
+msgstr "Error"
 
 #: commands\aircraft.py:899
 msgid "Remove from Watchlist"
@@ -296,7 +296,7 @@ msgstr "Aircrafta aut genera ex indice tuo observando remove."
 
 #: commands\aircraft.py:903
 msgid "`watchlist remove <type> <value>`"
-msgstr ""
+msgstr "watchlist remove <type> <value>`"
 
 #: commands\aircraft.py:906
 msgid "• `icao` - Remove by aircraft hex code\n"
@@ -829,11 +829,11 @@ msgstr "Mone cum aircrafta aream geographicam ingrediuntur aut relinquunt."
 
 #: skysearch.py:439
 msgid "`geofence add <name> <lat> <lon> <radius_nm> [alert_on] [cooldown] [channel] [role]`"
-msgstr ""
+msgstr "`geofence add <name> <lat> <lon> <radius_nm> [alert_on] [cooldown] [channel] [role]`"
 
 #: skysearch.py:440
 msgid "`geofence remove <fence_id>`"
-msgstr ""
+msgstr "`geofence remove <fence_id>`"
 
 #: skysearch.py:441
 msgid "`geofence list` - List all geo-fences"
