@@ -62,9 +62,13 @@ class TalkNotifier(DashboardIntegration, commands.Cog):
         last_message_time = self.cooldowns.get(guild_id, {}).get(user_id, 0)
         return time.time() - last_message_time < cooldown  # Return True if still in cooldown
 
-    @commands.group(name='talk', help='Notification related commands.', invoke_without_command=True, aliases=["talknotifier"])
+    @commands.hybrid_group(name='talk', help='Notification related commands.', invoke_without_command=True, fallback="menu", aliases=["talknotifier"])
     async def talk_group(self, ctx):
-        """Notification-related commands for managing message notifications in the server."""
+        """Notification-related commands for managing message notifications in the server.
+
+        Use `/talk menu` for help, or choose a slash subcommand such as
+        `/talk setmessage`, `/talk adduser`, or `/talk setcooldown`.
+        """
         if ctx.invoked_subcommand is None:
             await ctx.send_help(ctx.command)
 

@@ -32,9 +32,13 @@ class AmputatorBot(DashboardIntegration, commands.Cog):
         """Initialize the configuration for the server and return opted-in status."""
         return await self.config.guild(guild).opted_in()
 
-    @commands.group(name='amputator', invoke_without_command=True)
+    @commands.hybrid_group(name='amputator', invoke_without_command=True, fallback="menu")
     async def amputator(self, ctx):
-        """Base command for AmputatorBot operations. Use subcommands to opt-in, opt-out, convert, or view settings."""
+        """Base command for AmputatorBot operations.
+
+        Use `/amputator menu` for this help, or `/amputator optin`,
+        `/amputator optout`, `/amputator convert`, and `/amputator settings`.
+        """
         await ctx.send("Use `[p]amputator optin`, `[p]amputator optout`, or `[p]amputator convert`.")
 
     @amputator.command(name='optin')

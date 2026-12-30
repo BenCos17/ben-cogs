@@ -115,7 +115,7 @@ class Seasons(commands.Cog):
         except Exception as e:
             await ctx.send(f"❌ An error occurred while calculating the date: {str(e)}")
 
-    @commands.command()
+    @commands.hybrid_command()
     async def ashwednesday(self, ctx):
         """Ash Wednesday reminder."""
         await self._holiday_command(
@@ -125,7 +125,7 @@ class Seasons(commands.Cog):
             "✝️ Ash Wednesday is on {}. Remember, you are dust, and to dust you shall return."
         )
 
-    @commands.command()
+    @commands.hybrid_command()
     async def easter(self, ctx, year: int = None):
         """Get the date of Easter or celebrate Easter!
         If year is provided, shows Easter date for that year."""
@@ -142,7 +142,7 @@ class Seasons(commands.Cog):
         except Exception as e:
             await ctx.send(f"❌ An error occurred while calculating the date: {str(e)}")
 
-    @commands.command()
+    @commands.hybrid_command()
     async def pancake(self, ctx):
         """Flip a pancake! Win currency and track your flipping stats!"""
         # Rare easter egg (1% chance)
@@ -211,7 +211,7 @@ class Seasons(commands.Cog):
         except ValueError:
             await ctx.send(f"{outcome_text}\nBut you don't have enough {currency_name} to pay for the mishap!")
 
-    @commands.command()
+    @commands.hybrid_command()
     async def pancake_stats(self, ctx, user: discord.Member = None):
         """Check your pancake flipping statistics."""
         if user is None:
@@ -241,7 +241,7 @@ class Seasons(commands.Cog):
 
         await ctx.send(msg)
 
-    @commands.command()
+    @commands.hybrid_command()
     async def lent(self, ctx):
         """Start of Lent message."""
         today = datetime.date.today()
@@ -271,7 +271,7 @@ class Seasons(commands.Cog):
         except Exception as e:
             await ctx.send(f"❌ An error occurred while calculating the Lenten dates: {str(e)}")
 
-    @commands.command()
+    @commands.hybrid_command()
     async def catholic_today(self, ctx):
         """Check if today is a special Christian holiday."""
         today = datetime.date.today()
@@ -318,7 +318,7 @@ class Seasons(commands.Cog):
         except Exception as e:
             await ctx.send(f"❌ An error occurred while checking today's events: {str(e)}")
 
-    @commands.command()
+    @commands.hybrid_command()
     async def advent(self, ctx):
         """Information about Advent season."""
         today = datetime.date.today()
@@ -349,7 +349,7 @@ class Seasons(commands.Cog):
         except Exception as e:
             await ctx.send(f"❌ An error occurred while calculating the Advent dates: {str(e)}")
 
-    @commands.command()
+    @commands.hybrid_command()
     async def christmas(self, ctx):
         """Celebrate Christmas!"""
         await self._holiday_command(
@@ -359,7 +359,7 @@ class Seasons(commands.Cog):
             "🎄 Christmas is on {}. Glory to God in the highest! Celebrating the birth of our Savior Jesus Christ. 👶⭐"
         )
 
-    @commands.command()
+    @commands.hybrid_command()
     async def pentecost(self, ctx, year: int = None):
         """Get the date of Pentecost (50 days after Easter)."""
         if year is None:
@@ -371,7 +371,7 @@ class Seasons(commands.Cog):
         except Exception as e:
             await ctx.send(f"❌ An error occurred while calculating the date: {str(e)}")
 
-    @commands.command()
+    @commands.hybrid_command()
     async def pancaketuesday(self, ctx):
         """Get the date of Pancake Tuesday."""
         today = datetime.date.today()
@@ -388,7 +388,7 @@ class Seasons(commands.Cog):
         except Exception as e:
             await ctx.send(f"❌ An error occurred while calculating the date: {str(e)}")
 
-    @commands.command()
+    @commands.hybrid_command()
     async def epiphany(self, ctx):
         """Get the date of Epiphany."""
         await self._holiday_command(
@@ -398,7 +398,7 @@ class Seasons(commands.Cog):
             "✨ Epiphany is on {}, celebrating the visit of the Magi to Jesus."
         )
 
-    @commands.command()
+    @commands.hybrid_command()
     async def assumption(self, ctx):
         """Get the date of the Assumption of Mary."""
         await self._holiday_command(
@@ -408,7 +408,7 @@ class Seasons(commands.Cog):
             "🕊️ The Assumption of Mary is on {}, celebrating Mary's ascension into heaven."
         )
 
-    @commands.command()
+    @commands.hybrid_command()
     async def allsaints(self, ctx):
         """Get the date of All Saints' Day."""
         await self._holiday_command(
@@ -418,7 +418,7 @@ class Seasons(commands.Cog):
             "✝️ All Saints' Day is on {}, honoring all Christian saints and martyrs."
         )
 
-    @commands.command()
+    @commands.hybrid_command()
     async def allsouls(self, ctx):
         """Get the date of All Souls' Day."""
         await self._holiday_command(
@@ -428,7 +428,7 @@ class Seasons(commands.Cog):
             "🕯️ All Souls' Day is on {}, remembering and honoring the deceased."
         )
 
-    @commands.command()
+    @commands.hybrid_command()
     async def corpuschristi(self, ctx):
         """Get the date of Corpus Christi."""
         await self._holiday_command(
@@ -438,7 +438,7 @@ class Seasons(commands.Cog):
             "🍞 Corpus Christi is on {}, celebrating the Body of Christ."
         )
 
-    @commands.command()
+    @commands.hybrid_command()
     async def ascension(self, ctx):
         """Get the date of Ascension Thursday."""
         await self._holiday_command(
@@ -448,7 +448,7 @@ class Seasons(commands.Cog):
             "✝️ Ascension Thursday is on {}, commemorating Jesus's ascension into heaven."
         )
 
-    @commands.command()
+    @commands.hybrid_command()
     async def palmsunday(self, ctx):
         """Get the date of Palm Sunday."""
         await self._holiday_command(
@@ -458,7 +458,7 @@ class Seasons(commands.Cog):
             "🌿 Palm Sunday is on {}, marking Jesus's triumphant entry into Jerusalem."
         )
 
-    @commands.command()
+    @commands.hybrid_command()
     async def goodfriday(self, ctx):
         """Get the date of Good Friday."""
         await self._holiday_command(
@@ -468,7 +468,7 @@ class Seasons(commands.Cog):
             "✝️ Good Friday is on {}, commemorating Christ's crucifixion."
         )
 
-    @commands.command()
+    @commands.hybrid_command()
     async def holythursday(self, ctx):
         """Get the date of Holy Thursday."""
         await self._holiday_command(
@@ -500,7 +500,7 @@ class Seasons(commands.Cog):
                 item.disabled = True
             await self.message.edit(view=self)
 
-    @commands.command()
+    @commands.hybrid_command()
     async def pancake_leaders(self, ctx, top: int = 5):
         """Show detailed pancake leaderboards with multiple categories."""
         all_members = await self.config.all_members(ctx.guild)
@@ -555,7 +555,7 @@ class Seasons(commands.Cog):
         
 
     @bank.cost(10)  # Entry fee of 10 credits
-    @commands.command()
+    @commands.hybrid_command()
     async def competitive_pancake(self, ctx):
         """Like pancake, but with an entry fee for bigger stakes!"""
         # Similar to regular pancake but with higher rewards

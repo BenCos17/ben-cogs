@@ -124,7 +124,7 @@ class Tips(commands.Cog):
         self.tip_color = discord.Color.blue()
         self.tip_title = "💡 Random Tip"
 
-    @commands.command()
+    @commands.hybrid_command()
     async def tip(self, ctx):
         """Get a random tip."""
         # Refresh runtime values from config
@@ -214,7 +214,7 @@ class Tips(commands.Cog):
 
     @commands.admin_or_permissions(manage_guild=True)
     @commands.guild_only()
-    @commands.command()
+    @commands.hybrid_command()
     async def disablepostoncommand(self, ctx):
         """Disable posting tips automatically when commands are run in this server."""
         await self.config.guild(ctx.guild).post_on_command.set(False)
@@ -222,14 +222,14 @@ class Tips(commands.Cog):
 
     @commands.admin_or_permissions(manage_guild=True)
     @commands.guild_only()
-    @commands.command()
+    @commands.hybrid_command()
     async def enablepostoncommand(self, ctx):
         """Enable posting tips automatically when commands are run in this server."""
         await self.config.guild(ctx.guild).post_on_command.set(True)
         await ctx.send("✅ Enabled automatic tip posts on commands for this server.")
 
     @checks.is_owner()
-    @commands.command()
+    @commands.hybrid_command()
     async def addtip(self, ctx, *, tip: str):
         """Add a new tip to the list."""
         self.tips.append(tip)
@@ -237,7 +237,7 @@ class Tips(commands.Cog):
         await ctx.send(f"✅ Tip added! Total tips: {len(self.tips)}")
 
     @checks.is_owner()
-    @commands.command()
+    @commands.hybrid_command()
     async def removetip(self, ctx, index: int):
         """Remove a tip by index."""
         if 0 <= index < len(self.tips):
@@ -248,7 +248,7 @@ class Tips(commands.Cog):
             await ctx.send("Invalid tip index.")
 
     @checks.is_owner()
-    @commands.command(name="tipset")
+    @commands.hybrid_command(name="tipset")
     async def tipset(self, ctx):
         """Open a button-style settings menu for tips."""
         view = TipSettingsView(self, ctx.author.id)
@@ -323,7 +323,7 @@ class Tips(commands.Cog):
             return 0
 
 
-    @commands.command()
+    @commands.hybrid_command()
     async def setmycooldown(self, ctx, seconds: int):
         """Set a personal cooldown (affects only you across servers)."""
         if seconds < 0:
@@ -332,7 +332,7 @@ class Tips(commands.Cog):
         await self.config.user(ctx.author).cooldown.set(seconds)
         await ctx.send(f"✅ Your personal tip cooldown is now {seconds} seconds.")
 
-    @commands.command()
+    @commands.hybrid_command()
     async def clearmycooldown(self, ctx):
         """Clear your personal cooldown override."""
         await self.config.user(ctx.author).cooldown.set(None)
@@ -340,7 +340,7 @@ class Tips(commands.Cog):
 
     @commands.admin_or_permissions(manage_guild=True)
     @commands.guild_only()
-    @commands.command()
+    @commands.hybrid_command()
     async def setguildcooldown(self, ctx, seconds: int):
         """Set a guild-wide cooldown (affects all users in this server)."""
         if seconds < 0:
@@ -351,7 +351,7 @@ class Tips(commands.Cog):
 
     @commands.admin_or_permissions(manage_guild=True)
     @commands.guild_only()
-    @commands.command()
+    @commands.hybrid_command()
     async def clearguildcooldown(self, ctx):
         """Clear the guild-wide cooldown override."""
         await self.config.guild(ctx.guild).cooldown.set(None)
@@ -359,7 +359,7 @@ class Tips(commands.Cog):
 
 
     @checks.is_owner()
-    @commands.command()
+    @commands.hybrid_command()
     async def listtips(self, ctx):
         """List all current tips stored in config."""
         tips = await self.config.tips()

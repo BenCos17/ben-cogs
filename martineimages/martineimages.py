@@ -70,7 +70,7 @@ class MartineImages(commands.Cog):
             log.error(f"Unexpected error in fetch_image: {e}", exc_info=True)
             return None
 
-    @commands.command(name="martinememe")
+    @commands.hybrid_command(name="martinememe")
     async def meme(self, ctx: commands.Context):
         """Get a random meme from Martine API."""
         url = await self.fetch_image("/images/memes")
@@ -79,7 +79,7 @@ class MartineImages(commands.Cog):
         else:
             await ctx.send("Couldn't fetch a meme at this time.")
 
-    @commands.command(name="martinewallpaper")
+    @commands.hybrid_command(name="martinewallpaper")
     async def wallpaper(self, ctx: commands.Context):
         """Get a random wallpaper from Martine API."""
         url = await self.fetch_image("/images/wallpaper")
@@ -88,7 +88,7 @@ class MartineImages(commands.Cog):
         else:
             await ctx.send("Couldn't fetch a wallpaper at this time.")
 
-    @commands.command(name="martinesubreddit")
+    @commands.hybrid_command(name="martinesubreddit")
     async def subreddit(self, ctx: commands.Context, subreddit: str):
         """Get a random image from a specified subreddit using Martine API."""
         url = await self.fetch_image("/images/subreddit", {"subreddit": subreddit})
@@ -97,7 +97,7 @@ class MartineImages(commands.Cog):
         else:
             await ctx.send(f"Couldn't fetch an image from r/{subreddit}.")
 
-    @commands.command(name="martineship")
+    @commands.hybrid_command(name="martineship")
     async def ship(self, ctx: commands.Context, user1: discord.User, user2: discord.User):
         """Generate a ship image with two Discord users using Martine API."""
         url = await self.fetch_image(
@@ -108,7 +108,7 @@ class MartineImages(commands.Cog):
         else:
             await ctx.send("Couldn't generate a ship image at this time.")
 
-    @commands.command(name="martineosuprofile")
+    @commands.hybrid_command(name="martineosuprofile")
     async def osuprofile(self, ctx: commands.Context, username: str):
         """Generate an osu! profile card using Martine API."""
         url = await self.fetch_image("/imagesgen/osuprofile", {"username": username})
@@ -117,7 +117,7 @@ class MartineImages(commands.Cog):
         else:
             await ctx.send(f"Couldn't fetch osu! profile for **{username}**.")
 
-    @commands.command(name="martinedebug")
+    @commands.hybrid_command(name="martinedebug")
     @commands.is_owner()
     async def debug_api(self, ctx: commands.Context, endpoint: str = "/images/memes"):
         """Debug command to inspect API responses. Owner only."""

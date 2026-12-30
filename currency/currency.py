@@ -19,7 +19,7 @@ class Currency(commands.Cog):
         api_key = await self.bot.get_shared_api_tokens("freecurrencyapi")
         return api_key.get("api_key")
 
-    @commands.command(name='currency')
+    @commands.hybrid_command(name='currency')
     async def convert_currency(self, ctx, amount: float, from_currency: str, to_currency: str):
         api_key = await self.red_get_api_key()
         if not api_key:
@@ -54,7 +54,7 @@ class Currency(commands.Cog):
             except Exception as e:
                 await ctx.send(f'Failed to fetch currency data. Please try again later. Error: {str(e)}')
 
-    @commands.command(name='rates')
+    @commands.hybrid_command(name='rates')
     async def get_rates(self, ctx, base_currency: str):
         api_key = await self.red_get_api_key()
         if not api_key:

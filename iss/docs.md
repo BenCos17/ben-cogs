@@ -26,6 +26,8 @@ This documentation covers the setup, operation, and troubleshooting of the ISS C
 
 | `\*iss \[cat]` | `\*iss gnc` | \*\*Quick View\*\*: Direct access to specific categories (gnc, ethos, robotics, russian, etc.). |
 
+All commands are also available as slash commands. Use `/iss menu` to open the interactive console, or commands such as `/iss all`, `/iss gnc`, and `/iss status`.
+
 
 
 ---

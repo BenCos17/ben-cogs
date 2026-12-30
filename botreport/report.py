@@ -83,10 +83,14 @@ class BotReport(commands.Cog):
             return None
         return None
 
-    @commands.command(name="botreport")
+    @commands.hybrid_command(name="botreport")
     @commands.cooldown(1, 30, commands.BucketType.user)
     async def report(self, ctx: commands.Context, *, report_input: str = ""):
-        """Report a replied-to message, message ID, or Discord message link."""
+        """Report a replied-to message, message ID, or Discord message link.
+
+        For slash commands, provide the message ID or link because interactions
+        cannot be invoked as a reply to another message.
+        """
         channel_id = await self.config.report_channel()
         report_channel = self.bot.get_channel(channel_id) if channel_id else None
         if not isinstance(report_channel, discord.TextChannel):

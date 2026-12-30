@@ -304,7 +304,7 @@ class Contact(commands.Cog, ContactDashboard):
         except (discord.Forbidden, discord.HTTPException):
             pass
 
-    @commands.command()
+    @commands.hybrid_command()
     @commands.guild_only()
     @commands.has_permissions(manage_guild=True)
     async def contactsetup(self, ctx: commands.Context, channel: discord.TextChannel):
@@ -312,7 +312,7 @@ class Contact(commands.Cog, ContactDashboard):
         await self.config.guild(ctx.guild).staff_channel.set(channel.id)
         await ctx.send(f"Support messages will be delivered to {channel.mention}.")
 
-    @commands.command()
+    @commands.hybrid_command()
     @commands.guild_only()
     @commands.has_permissions(manage_guild=True)
     async def contactretention(self, ctx: commands.Context, days: Optional[int] = None):
@@ -333,7 +333,7 @@ class Contact(commands.Cog, ContactDashboard):
         else:
             await ctx.send(f"Closed tickets will be deleted after {days} days.")
 
-    @commands.command()
+    @commands.hybrid_command()
     @commands.guild_only()
     @commands.has_permissions(manage_guild=True)
     async def contactpanel(self, ctx: commands.Context, channel: discord.TextChannel):
@@ -362,7 +362,7 @@ class Contact(commands.Cog, ContactDashboard):
         await channel.send(embed=embed, view=view)
         await ctx.send(f"Support panel posted in {channel.mention}.", delete_after=5)
 
-    @commands.command()
+    @commands.hybrid_command()
     async def contactclose(self, ctx: commands.Context, ticket_id: str):
         """Let a ticket owner close their own ticket from Discord or DM."""
         guild, ticket = await self._find_user_ticket(ctx.author.id, ticket_id)
@@ -375,14 +375,14 @@ class Contact(commands.Cog, ContactDashboard):
         await self._close_ticket(guild, ticket_id)
         await ctx.send(f"Ticket {ticket_id} is now closed. You can start a new ticket any time.")
 
-    @commands.command()
+    @commands.hybrid_command()
     @commands.guild_only()
     @commands.has_permissions(manage_guild=True)
     async def contactdashboard(self, ctx: commands.Context):
         """Show the support dashboard and open conversation count."""
         await ctx.send(embed=await self.dashboard_embed(ctx.guild))
 
-    @commands.command(name="support")
+    @commands.hybrid_command(name="support")
     @commands.guild_only()
     @commands.has_permissions(manage_messages=True)
     async def support(

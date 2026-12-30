@@ -1,4 +1,7 @@
 {
+    "required_privileged_intents": {
+        "message_content": "Scans opted-in server and direct messages for AMP URLs and automatically converts them to canonical links."
+    },
     "name": "AmputatorBot",
     "author": ["bencos18"],
     "description": "A Redbot cog that converts AMP URLs to canonical URLs using the AmputatorBot API. Includes Red-Web-Dashboard integration for web-based management.",

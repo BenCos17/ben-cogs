@@ -1,4 +1,8 @@
 {
+    "required_privileged_intents": {},
+    "optional_privileged_intents": {
+        "message_content": "Reads player messages in the active game channel to infer game actions and detect the Mezepheles secret word; command-based game management remains available without it."
+    },
     "author": [
         "benco"
     ],

@@ -1,4 +1,5 @@
 {
+    "required_privileged_intents": {},
     "name": "Bell",
     "author": ["bencos18 "],
     "description": "A cog that allows users to ring a bell and keep track of their bell count in the server.",

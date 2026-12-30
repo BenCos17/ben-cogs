@@ -133,7 +133,7 @@ class ISS(commands.Cog):
             embed.set_footer(text=f"NASA Live: {self.last_update.strftime('%H:%M:%S UTC')} | Signal: Acquired 📡")
         return embed
 
-    @commands.group(invoke_without_command=True)
+    @commands.hybrid_group(invoke_without_command=True, fallback="menu")
     async def iss(self, ctx):
         """ISS Telemetry Command Hub"""
         view = SelectionView(self)

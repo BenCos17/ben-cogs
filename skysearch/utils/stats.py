@@ -32,7 +32,7 @@ def build_stats_embed(api_stats: dict, _=None) -> discord.Embed:
         def _(text): return text
     
     embed = discord.Embed(
-        title=_("📊 Airplanes.live API Statistics"),
+        title=_("📊 Bot airplanes.live API Usage Statistics"),
         description=_("Detailed request tracking and performance metrics"),
         color=0x00FF00,
     )

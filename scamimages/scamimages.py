@@ -49,11 +49,15 @@ class ScamImages(commands.Cog):
             await self.session.close()
             self.session = None
 
-    @commands.group(name="scamimages", invoke_without_command=True)
+    @commands.hybrid_group(name="scamimages", invoke_without_command=True, fallback="menu")
     @commands.guild_only()
     @commands.admin_or_permissions(manage_guild=True)
     async def scamimages(self, ctx):
-        """Configure scam image detection for this server."""
+        """Configure scam image detection for this server.
+
+        Use `/scamimages menu` for help, or choose a slash subcommand such as
+        `/scamimages enable`, `/scamimages threshold`, or `/scamimages hide`.
+        """
         await ctx.send_help(ctx.command)
 
     @scamimages.command(name="enable")

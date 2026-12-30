@@ -30,7 +30,7 @@ class Spamatron(commands.Cog, DashboardIntegration):
         self._spamatron_cog = self
 
     @commands.guild_only()
-    @commands.group()
+    @commands.hybrid_group(fallback="menu")
     @commands.admin_or_permissions(administrator=True)
     async def typowatch(self, ctx):
         """Configure typo watch settings for this server.
@@ -121,7 +121,7 @@ class Spamatron(commands.Cog, DashboardIntegration):
                 break  # Only respond once even if multiple typos are found
 
     @commands.guild_only()
-    @commands.command()
+    @commands.hybrid_command()
     @commands.has_permissions(administrator=True)
     async def spam(self, ctx, channel: discord.TextChannel, amount: int, *, message: str):
         """Spam a message in a channel a specified number of times after confirmation."""
@@ -149,7 +149,7 @@ class Spamatron(commands.Cog, DashboardIntegration):
         await ctx.send(f"Successfully sent `{amount}` messages to {channel.mention}.")
 
     @commands.guild_only()
-    @commands.command()
+    @commands.hybrid_command()
     @commands.has_permissions(administrator=True)
     async def ghostping(self, ctx, member: discord.Member, channel: discord.TextChannel, amount: int = 1, interval: int = 1):
         """Ghostping a member in a specified channel a given number of times at a set interval."""
@@ -219,7 +219,7 @@ class Spamatron(commands.Cog, DashboardIntegration):
         return True, f"Ghostping task started for {member.display_name} in {channel.name} ({amount} pings, {interval}s interval)"
 
     @commands.guild_only()
-    @commands.command()
+    @commands.hybrid_command()
     @commands.has_permissions(administrator=True)
     async def stopghostping(self, ctx):
         """Stop the currently running ghostping task for the command author."""
@@ -233,7 +233,7 @@ class Spamatron(commands.Cog, DashboardIntegration):
         await ctx.send("Ghostping task stopped.")
 
     @commands.guild_only()
-    @commands.command()
+    @commands.hybrid_command()
     @commands.has_permissions(administrator=True)
     async def ghostpingtasks(self, ctx):
         """Show all currently running ghostping tasks."""
